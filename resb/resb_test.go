@@ -13,33 +13,33 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 )
 
-// expectPanic runs the check, which must panic with an error, and gives back that error
-// It also checks the check writes one PANIC log, pointing at the test file that invokes expectPanic, not at a line inside resb
+// TestLogSite checks each failed check writes one PANIC log, pointing at the line that calls resb
+// The calls below must sit on consecutive lines, since the expected line numbers count up from runtime.Caller
 //
-// expectPanic 执行检查（它必须用 error panic），返回这个 error
-// 同时检查它只写了一条 PANIC 日志，位置指向调用 expectPanic 的测试文件，而不是 resb 内部的某一行
-func expectPanic(t *testing.T, check func()) (cause error) {
-	_, path, _, ok := runtime.Caller(1)
-	require.True(t, ok)
-
+// TestLogSite 检查每次失败只写一条 PANIC 日志，位置指向调用 resb 的那一行
+// 下面的调用必须逐行紧挨着写，期望的行号从 runtime.Caller 那一行往下数
+func TestLogSite(t *testing.T) {
 	core, logs := observer.New(zapcore.DebugLevel)
 	saved := zaplog.LOGS
 	zaplog.LOGS = zaplog.NewSkipLogs(zap.New(core, zap.AddCaller()))
-	defer func() {
-		zaplog.LOGS = saved
-		value := recover()
-		require.NotNil(t, value)
-		var isError bool
-		cause, isError = value.(error)
-		require.True(t, isError, "panic value %#v is not an error", value)
+	t.Cleanup(func() { zaplog.LOGS = saved })
 
-		entries := logs.TakeAll()
-		require.Len(t, entries, 1)
-		require.Equal(t, zapcore.PanicLevel, entries[0].Level)
-		require.Equal(t, path, entries[0].Caller.File)
-	}()
-	check()
-	return nil
+	_, path, line, ok := runtime.Caller(0)
+	require.Panics(t, func() { resb.V0(false) })
+	require.Panics(t, func() { resb.V1("", false) })
+	require.Panics(t, func() { resb.P1[int](nil, false) })
+	require.Panics(t, func() { resb.P1[int](nil, true) })
+	require.Panics(t, func() { resb.C1("", false) })
+	require.Panics(t, func() { resb.C1("", true) })
+	require.True(t, ok)
+
+	entries := logs.TakeAll()
+	require.Len(t, entries, 6)
+	for idx, entry := range entries {
+		require.Equal(t, zapcore.PanicLevel, entry.Level)
+		require.Equal(t, path, entry.Caller.File)
+		require.Equal(t, line+1+idx, entry.Caller.Line)
+	}
 }
 
 func TestV0(t *testing.T) {
@@ -60,10 +60,14 @@ func TestV1(t *testing.T) {
 }
 
 func TestV1_WithFalse(t *testing.T) {
-	const missingName = "RESE_RESB_TEST_MISSING_ENV"
-	require.NoError(t, os.Unsetenv(missingName))
+	cfg := map[string]string{"host": "localhost"}
+	port, ok := cfg["port"]
+	require.PanicsWithError(t, "VALUE IS FALSE(SHOULD BE TRUE)", func() { resb.V1(port, ok) })
+}
 
-	require.Error(t, expectPanic(t, func() { resb.V1(os.LookupEnv(missingName)) }))
+func TestV1_WithBlank(t *testing.T) {
+	t.Setenv("RESE_TEST_NAME", "")
+	require.Equal(t, "", resb.V1(os.LookupEnv("RESE_TEST_NAME")))
 }
 
 func TestV2(t *testing.T) {
@@ -197,7 +201,16 @@ func TestP1_WithNil(t *testing.T) {
 		return nil, true
 	}
 
-	require.Error(t, expectPanic(t, func() { resb.P1(run()) }))
+	require.PanicsWithError(t, "VALUE ABSENT(SHOULD BE PRESENT)", func() { resb.P1(run()) })
+}
+
+func TestP1_WithFalse(t *testing.T) {
+	ports := map[string]*int{}
+	port, ok := ports["http"]
+
+	// The pointer is nil too, and the panic reports the missing entry first
+	// 指针同样为空，panic 先报告没有查到
+	require.PanicsWithError(t, "VALUE IS FALSE(SHOULD BE TRUE)", func() { resb.P1(port, ok) })
 }
 
 func TestP2(t *testing.T) {
@@ -374,7 +387,7 @@ func TestC1_WithZero(t *testing.T) {
 		return "", true
 	}
 
-	require.Error(t, expectPanic(t, func() { resb.C1(run()) }))
+	require.PanicsWithError(t, "VALUE IS ZERO(SHOULD BE NON-ZERO)", func() { resb.C1(run()) })
 }
 
 func TestC2(t *testing.T) {

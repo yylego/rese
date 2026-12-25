@@ -17,12 +17,15 @@ type Account struct {
 }
 
 // getAccount simulates fetching account data
-// Returns pointer to Account with potential error
+// Returns an Account pointer alongside an error
 //
 // getAccount 模拟获取账号数据
 // 返回指向 Account 的指针及可能的错误
 func getAccount() (*Account, error) {
-	return &Account{Name: "Alice", Age: 30}, nil
+	return &Account{
+		Name: "Alice",
+		Age:  30,
+	}, nil
 }
 
 // Config represents application configuration
@@ -36,21 +39,32 @@ type Config struct {
 }
 
 // getConfig simulates fetching configuration
-// Returns pointer to Config with potential error
+// Returns a Config pointer alongside an error
 //
 // getConfig 模拟获取配置
 // 返回指向 Config 的指针及可能的错误
 func getConfig() (*Config, error) {
-	return &Config{Host: "localhost", Port: 8080}, nil
+	return &Config{
+		Host: "localhost",
+		Port: 8080,
+	}, nil
 }
 
-// getTwoPointers demonstrates function returning two pointers with potential error
-// Shows P2 usage for multiple pointer validation
+// getTwoPointers demonstrates returning two pointers and an error
+// Shows P2 validating both pointers
 //
 // getTwoPointers 演示返回两个指针的函数可能返回错误
 // 展示 P2 用于验证多个指针
 func getTwoPointers() (*Account, *Config, error) {
-	return &Account{Name: "Bob", Age: 25}, &Config{Host: "0.0.0.0", Port: 9090}, nil
+	account := &Account{
+		Name: "Bob",
+		Age:  25,
+	}
+	config := &Config{
+		Host: "0.0.0.0",
+		Port: 9090,
+	}
+	return account, config, nil
 }
 
 func main() {
@@ -78,11 +92,11 @@ func main() {
 	acc, cfg := rese.P2(getTwoPointers())
 	fmt.Printf("Account: %s, Config: %s:%d\n", acc.Name, cfg.Host, cfg.Port)
 
-	// Example 4: Compact inline usage with pointer access
-	// Demonstrates clean code without intermediate variables
+	// Example 4: Read both fields from the same account
+	// Reuse the result of P1 to avoid a second lookup
 	//
-	// 示例 4: 简洁的内联用法访问指针
-	// 演示不使用中间变量的简洁代码
-	message := fmt.Sprintf("Account %s is %d years old", rese.P1(getAccount()).Name, rese.P1(getAccount()).Age)
+	// 示例 4: 从同一份账号数据读取两个字段
+	// 复用 P1 的结果，避免重复查询
+	message := fmt.Sprintf("Account %s is %d years old", account.Name, account.Age)
 	fmt.Println(message)
 }

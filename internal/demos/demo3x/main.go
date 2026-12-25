@@ -8,7 +8,7 @@ import (
 )
 
 // lookupValue simulates a map lookup operation
-// Returns value with bool flag indicating success
+// Returns the value and an ok flag indicating presence
 //
 // lookupValue 模拟映射查找操作
 // 返回值和布尔标志表示成功与否
@@ -23,7 +23,7 @@ func lookupValue(key string) (string, bool) {
 }
 
 // lookupNumber simulates retrieving a numeric value
-// Returns number with bool flag indicating presence
+// Returns a numeric value and an ok flag indicating presence
 //
 // lookupNumber 模拟获取数字值
 // 返回数字和布尔标志表示是否存在
@@ -37,17 +37,29 @@ func lookupNumber(key string) (int, bool) {
 	return value, ok
 }
 
-// getAccountPointer simulates fetching account data with bool flag
-// Returns pointer with bool flag instead of error
+// Account represents a simple account data structure
+// Account 表示简单的账号数据结构
+type Account struct {
+	Name string
+}
+
+// lookupAccount simulates finding an account using its ID
+// Returns an Account pointer and an ok flag indicating presence
 //
-// getAccountPointer 模拟使用布尔标志获取账号数据
-// 返回指针和布尔标志而不是错误
-func getAccountPointer() (*struct{ Name string }, bool) {
-	return &struct{ Name string }{Name: "Bob"}, true
+// lookupAccount 模拟根据 ID 查找账号
+// 返回账号指针和布尔标志表示是否存在
+func lookupAccount(id int) (*Account, bool) {
+	accounts := map[int]*Account{
+		1: {
+			Name: "Bob",
+		},
+	}
+	account, ok := accounts[id]
+	return account, ok
 }
 
 // getItems demonstrates slice return with error
-// Shows A1 usage for slice validation
+// Shows A1 checking that the slice has elements
 //
 // getItems 演示返回切片及错误
 // 展示 A1 用于切片验证
@@ -56,7 +68,7 @@ func getItems() ([]string, error) {
 }
 
 // getScores demonstrates map return with error
-// Shows M1 usage for map validation
+// Shows M1 checking that the map has entries
 //
 // getScores 演示返回映射及错误
 // 展示 M1 用于映射验证
@@ -65,8 +77,8 @@ func getScores() (map[string]int, error) {
 }
 
 func main() {
-	// Example 1: resb.V1 usage - checks bool and returns value
-	// Panics when bool is false
+	// Example 1: resb.V1 usage - checks the ok flag and returns the value
+	// Panics when ok is false
 	//
 	// 示例 1: resb.V1 用法 - 检查布尔值并返回值
 	// 当布尔值为 false 时 panic
@@ -81,12 +93,12 @@ func main() {
 	age := resb.V1(lookupNumber("age"))
 	fmt.Println("Age:", age)
 
-	// Example 3: resb.P1 usage - validates pointer and bool
-	// Combines pointer check with bool validation
+	// Example 3: resb.P1 usage - checks the ok flag and the pointer
+	// Panics when ok is false and when pointer is nil
 	//
-	// 示例 3: resb.P1 用法 - 验证指针和布尔值
-	// 结合指针检查和布尔验证
-	account := resb.P1(getAccountPointer())
+	// 示例 3: resb.P1 用法 - 检查布尔值和指针
+	// 当布尔值为 false 时 panic，当指针为 nil 时 panic
+	account := resb.P1(lookupAccount(1))
 	fmt.Println("Account:", account.Name)
 
 	// Example 4: A1 usage - validates slice has elements
@@ -110,9 +122,11 @@ func main() {
 	//
 	// 示例 6: 使用 resb 的简洁内联用法
 	// 演示不使用中间变量的简洁映射查找
-	message := fmt.Sprintf("%s in team %s works as %s",
+	message := fmt.Sprintf(
+		"%s in team %s works as %s",
 		resb.V1(lookupValue("name")),
 		resb.V1(lookupValue("team")),
-		resb.V1(lookupValue("role")))
+		resb.V1(lookupValue("role")),
+	)
 	fmt.Println(message)
 }

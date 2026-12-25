@@ -72,7 +72,7 @@ func panicWithMessage(skip int, message string, fields ...zap.Field) {
 }
 
 // panicWithCause writes the PANIC log, then panics with the cause itself
-// panicWithCause 写 PANIC 日志，然后用 cause 本身 panic
+// panicWithCause 写 PANIC 日志，然后直接用 cause 触发 panic
 func panicWithCause(skip int, cause error, message string, fields ...zap.Field) {
 	zaplog.LOGS.Skip(skip+1).WithOptions(zaplog.WithPanicCause(cause)).Panic(message, fields...)
 }

@@ -4,11 +4,11 @@ import (
 	"github.com/yylego/rese/internal/resecheck"
 )
 
-// F0 executes function and checks error, applying V0 validation
-// Use github.com/yylego/must package for F0 scenario
+// F0 invokes run once and panics with its error if it fails.
+// Use defer F0(file.Close) to close the file as the enclosing function exits.
 //
-// F0 执行函数并检查错误，应用 V0 验证
-// F0 场景建议使用 github.com/yylego/must 包
+// F0 调用一次 run，遇到错误时用原始错误触发 panic。
+// 写成 defer F0(file.Close) 时，文件会在当前函数退出时关闭。
 func F0(run func() error) {
 	resecheck.Done(1, run())
 }
@@ -112,11 +112,9 @@ func F9[T1, T2, T3, T4, T5, T6, T7, T8, T9 any](run func() (T1, T2, T3, T4, T5, 
 	return v1, v2, v3, v4, v5, v6, v7, v8, v9
 }
 
-// R0 executes function and checks error, applying P0 validation
-// Use github.com/yylego/must package for R0 scenario
+// R0 invokes run once and checks its error just like F0.
 //
-// R0 执行函数并检查错误，应用 P0 验证
-// R0 场景建议使用 github.com/yylego/must 包
+// R0 与 F0 一样，调用一次 run 并检查返回的错误。
 func R0(run func() error) {
 	resecheck.Done(1, run())
 }

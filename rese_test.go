@@ -1,6 +1,7 @@
 package rese_test
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -15,39 +16,39 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 )
 
-// expectPanic runs the check, which must panic with an error, and gives back that error
-// It also checks the check writes one PANIC log, pointing at the test file that invokes expectPanic, not at a line inside rese
+// TestLogSite checks each failed check writes one PANIC log, pointing at the line that calls rese
+// The calls below must sit on consecutive lines, since the expected line numbers count up from runtime.Caller
 //
-// expectPanic 执行检查（它必须用 error panic），返回这个 error
-// 同时检查它只写了一条 PANIC 日志，位置指向调用 expectPanic 的测试文件，而不是 rese 内部的某一行
-func expectPanic(t *testing.T, check func()) (cause error) {
-	_, path, _, ok := runtime.Caller(1)
-	require.True(t, ok)
-
+// TestLogSite 检查每次失败只写一条 PANIC 日志，位置指向调用 rese 的那一行
+// 下面的调用必须逐行紧挨着写，期望的行号从 runtime.Caller 那一行往下数
+func TestLogSite(t *testing.T) {
 	core, logs := observer.New(zapcore.DebugLevel)
 	saved := zaplog.LOGS
 	zaplog.LOGS = zaplog.NewSkipLogs(zap.New(core, zap.AddCaller()))
-	defer func() {
-		zaplog.LOGS = saved
-		value := recover()
-		require.NotNil(t, value)
-		var isError bool
-		cause, isError = value.(error)
-		require.True(t, isError, "panic value %#v is not an error", value)
+	t.Cleanup(func() { zaplog.LOGS = saved })
 
-		entries := logs.TakeAll()
-		require.Len(t, entries, 1)
-		require.Equal(t, zapcore.PanicLevel, entries[0].Level)
-		require.Equal(t, path, entries[0].Caller.File)
-	}()
-	check()
-	return nil
-}
+	missing := filepath.Join(t.TempDir(), "missing.txt")
+	_, path, line, ok := runtime.Caller(0)
+	require.Panics(t, func() { rese.V0(os.Remove(missing)) })
+	require.Panics(t, func() { rese.V1(os.Stat(missing)) })
+	require.Panics(t, func() { rese.P1(os.Open(missing)) })
+	require.Panics(t, func() { rese.P1[int](nil, nil) })
+	require.Panics(t, func() { rese.C1(0, nil) })
+	require.Panics(t, func() { rese.A1([]int{}, nil) })
+	require.Panics(t, func() { rese.M1(map[string]int{}, nil) })
+	require.Panics(t, func() { rese.F0(func() error { return os.Remove(missing) }) })
+	require.Panics(t, func() { rese.F1(func() ([]byte, error) { return os.ReadFile(missing) }) })
+	require.Panics(t, func() { rese.R1(func() (*os.File, error) { return os.Open(missing) }) })
+	require.Panics(t, func() { rese.R1(func() (*os.File, error) { return nil, nil }) })
+	require.True(t, ok)
 
-// statMissing stats a file that is not there, giving a genuine error
-// statMissing 查看一个不存在的文件，得到一个真实的错误
-func statMissing(t *testing.T) (os.FileInfo, error) {
-	return os.Stat(filepath.Join(t.TempDir(), "missing.txt"))
+	entries := logs.TakeAll()
+	require.Len(t, entries, 11)
+	for idx, entry := range entries {
+		require.Equal(t, zapcore.PanicLevel, entry.Level)
+		require.Equal(t, path, entry.Caller.File)
+		require.Equal(t, line+1+idx, entry.Caller.Line)
+	}
 }
 
 func TestV0(t *testing.T) {
@@ -59,8 +60,10 @@ func TestV0(t *testing.T) {
 }
 
 func TestV0_WithError(t *testing.T) {
-	cause := expectPanic(t, func() { rese.V0(os.Remove(filepath.Join(t.TempDir(), "missing.txt"))) })
-	require.ErrorIs(t, cause, fs.ErrNotExist)
+	err := os.Remove(filepath.Join(t.TempDir(), "missing.txt"))
+	require.ErrorIs(t, err, fs.ErrNotExist)
+
+	require.PanicsWithValue(t, err, func() { rese.V0(err) })
 }
 
 func TestV1(t *testing.T) {
@@ -73,8 +76,10 @@ func TestV1(t *testing.T) {
 }
 
 func TestV1_WithError(t *testing.T) {
-	cause := expectPanic(t, func() { rese.V1(statMissing(t)) })
-	require.ErrorIs(t, cause, fs.ErrNotExist)
+	info, err := os.Stat(filepath.Join(t.TempDir(), "missing.txt"))
+	require.ErrorIs(t, err, fs.ErrNotExist)
+
+	require.PanicsWithValue(t, err, func() { rese.V1(info, err) })
 }
 
 func TestV2(t *testing.T) {
@@ -208,7 +213,17 @@ func TestP1_WithNil(t *testing.T) {
 		return nil, nil // Found nothing, and no error // 什么也没找到，也没出错
 	}
 
-	require.Error(t, expectPanic(t, func() { rese.P1(run()) }))
+	require.PanicsWithError(t, "VALUE ABSENT(SHOULD BE PRESENT)", func() { rese.P1(run()) })
+}
+
+func TestP1_WithError(t *testing.T) {
+	file, err := os.Open(filepath.Join(t.TempDir(), "missing.txt"))
+	require.ErrorIs(t, err, fs.ErrNotExist)
+	require.Nil(t, file)
+
+	// The file is nil too, yet the panic reports the reason the open failed
+	// 文件指针同样为空，panic 报告的仍是打开失败的原因
+	require.PanicsWithValue(t, err, func() { rese.P1(file, err) })
 }
 
 func TestP2(t *testing.T) {
@@ -385,7 +400,7 @@ func TestC1_WithZero(t *testing.T) {
 		return "", nil
 	}
 
-	require.Error(t, expectPanic(t, func() { rese.C1(run()) }))
+	require.PanicsWithError(t, "VALUE IS ZERO(SHOULD BE NON-ZERO)", func() { rese.C1(run()) })
 }
 
 func TestC2(t *testing.T) {
@@ -513,12 +528,23 @@ func TestA1(t *testing.T) {
 	require.Equal(t, []string{"a"}, v1)
 }
 
+// The result stays a json.RawMessage, so json.Marshal writes it as is, not as a Base64 string
+// 返回的仍是 json.RawMessage，json.Marshal 原样写出，不会编码成 Base64 字符串
+func TestA1_WithNamedType(t *testing.T) {
+	run := func() (json.RawMessage, error) {
+		return json.RawMessage(`{"name":"Alice"}`), nil
+	}
+
+	data := rese.V1(json.Marshal(rese.A1(run())))
+	require.Equal(t, `{"name":"Alice"}`, string(data))
+}
+
 func TestA1_WithNoItems(t *testing.T) {
 	run := func() ([]string, error) {
 		return []string{}, nil
 	}
 
-	require.Error(t, expectPanic(t, func() { rese.A1(run()) }))
+	require.PanicsWithError(t, "SLICE IS EMPTY(SHOULD HAVE ITEMS)", func() { rese.A1(run()) })
 }
 
 func TestA2(t *testing.T) {

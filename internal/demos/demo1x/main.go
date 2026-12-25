@@ -6,7 +6,7 @@ import (
 	"github.com/yylego/rese"
 )
 
-// getValue simulates a function that returns a value with potential error
+// getValue simulates a function returning a value and an error
 // Demonstrates error handling with V1 function
 //
 // getValue 模拟一个可能返回错误的函数
@@ -15,7 +15,7 @@ func getValue() (string, error) {
 	return "success-result", nil
 }
 
-// getNumber simulates a function that returns a numeric value with potential error
+// getNumber simulates a function returning an int and an error
 // Used to demonstrate V1 with different data types
 //
 // getNumber 模拟一个可能返回错误的数字函数
@@ -24,8 +24,8 @@ func getNumber() (int, error) {
 	return 42, nil
 }
 
-// getTwoValues demonstrates function returning two values with potential error
-// Shows V2 usage for multiple value extraction
+// getTwoValues demonstrates returning two values and an error
+// Shows V2 extracting both values
 //
 // getTwoValues 演示返回两个值的函数可能返回错误
 // 展示 V2 用于提取多个值

@@ -11,35 +11,35 @@
 
 # rese
 
-**rese** = **res**(ult) + **e**(rror) - Streamline Go error handling with elegant result extraction.
+**rese** = **res** (result) + **e** (error) - Streamline Go error handling with elegant result extraction.
 
-Transform verbose error checking into clean, expressive code.
+Use rese when a failed check should cause a panic. If the calling code can handle the failure, return the error instead.
 
 ## Design Intent
 
-**Traditional Go error handling:**
+**Explicit checks** (with the functions from [Example 1](internal/demos/demo1x/main.go)):
 
 ```go
+text, err := getValue()
+if err != nil {
+	panic(err)
+}
+
 num, err := getNumber()
 if err != nil {
-    panic(err)
+	panic(err)
 }
 
-text, err := getText()
-if err != nil {
-    panic(err)
-}
-
-result := fmt.Sprintf("%s: %d", text, num)
+fmt.Printf("%s: %d\n", text, num)
 ```
 
 **With rese:**
 
 ```go
-result := fmt.Sprintf("%s: %d", rese.V1(getText()), rese.V1(getNumber()))
+fmt.Printf("%s: %d\n", rese.V1(getValue()), rese.V1(getNumber()))
 ```
 
-Clean, concise, and safe!
+Both snippets check the results in the same sequence. On failure, rese logs the cause and panics with it.
 
 ---
 
@@ -63,57 +63,61 @@ go get github.com/yylego/rese
 
 ## Quick Start
 
+The snippets use functions from [Example 1](internal/demos/demo1x/main.go) and [Example 2](internal/demos/demo2x/main.go).
+
 ### Basic Value Handling
 
 ```go
-// V series - Check error and return value
-result := rese.V1(getValue())  // Returns value and panics when error is present
-a, b := rese.V2(getTwoValues()) // Returns two values and panics when error is present
+// V checks the error alone, so zero values pass.
+value := rese.V1(getValue())
+text, count := rese.V2(getTwoValues())
 ```
 
 ### Pointer Validation
 
 ```go
-// P series - Check error AND ensure pointer is non-nil
-ptr := rese.P1(getPointer())  // Returns non-nil pointer and panics when error/nil is present
+// P1 checks the error first, then rejects a nil account.
+account := rese.P1(getAccount())
 ```
 
 ### Non-Zero Value Validation
 
 ```go
-// C series - Check error AND ensure value is non-zero
-count := rese.C1(getCount())  // Returns non-zero value and panics when error/zero is present
+// C1 checks the error first, then rejects zero.
+number := rese.C1(getNumber())
 ```
 
 ---
 
 ## Function Series Overview
 
-rese provides multiple function series (0-9 parameters each) for different validation needs:
+Each series checks the error first. The digit counts the result values (0–9), excluding the error. F and R take a function and invoke it once.
 
 | Series              | Purpose                          | Example Usage           |
 | ------------------- | -------------------------------- | ----------------------- |
 | **V** (Value)       | Check error, return value(s)     | `rese.V1(getValue())`   |
-| **P** (Pointer)     | Check error + pointer non-nil    | `rese.P1(getPointer())` |
-| **C** (Comparable)  | Check error + value non-zero     | `rese.C1(getCount())`   |
-| **A** (Array/Slice) | Check error + slice has elements | `rese.A1(getItems())`   |
-| **M** (Map)         | Check error + map has entries    | `rese.M1(getMapping())` |
+| **P** (Pointer)     | Check error + pointer non-nil    | `rese.P1(getAccount())` |
+| **C** (Comparable)  | Check error + value non-zero     | `rese.C1(getNumber())`  |
+| **A** (Slice)       | Check error + slice has elements | `rese.A1(getItems())`   |
+| **M** (Map)         | Check error + map has entries    | `rese.M1(getScores())`  |
 | **F** (Function)    | Execute function + V series      | `rese.F1(getValue)`     |
-| **R** (Run pointer) | Execute function + P series      | `rese.R1(getPointer)`   |
+| **R** (Run pointer) | Execute function + P series      | `rese.R1(getAccount)`   |
 
 ### resb Subpackage (Boolean Results)
 
-Handle `(value, bool)` return patterns:
+The lookup functions in [Example 3](internal/demos/demo3x/main.go) return a trailing `ok` flag. A false flag triggers a panic before resb checks the values.
 
-| Series     | Purpose                      | Example Usage           |
-| ---------- | ---------------------------- | ----------------------- |
-| **resb.V** | Check bool, return value(s)  | `resb.V1(getValue())`   |
-| **resb.P** | Check bool + pointer non-nil | `resb.P1(getPointer())` |
-| **resb.C** | Check bool + value non-zero  | `resb.C1(getCount())`   |
+| Series     | Purpose                    | Example Usage                  |
+| ---------- | -------------------------- | ------------------------------ |
+| **resb.V** | Check ok, return value(s)  | `resb.V1(lookupValue("name"))` |
+| **resb.P** | Check ok + pointer non-nil | `resb.P1(lookupAccount(1))`    |
+| **resb.C** | Check ok + value non-zero  | `resb.C1(lookupNumber("age"))` |
 
 ### Panic Outcome
 
-When a check fails, rese writes a PANIC log that points at the line of business code that calls rese, then panics with an `error`. Given an error, the V, P, C, A, M, F and R series panic with that same error, so `errors.Is` and `errors.As` work on the value `recover()` gets back.
+When a check fails, rese writes a PANIC log, then panics with an `error`. Given an error, it panics with that same error, so once you assert that the value from `recover()` is an `error`, `errors.Is` and `errors.As` work on it.
+
+The log points at the line that calls rese. With `defer`, it points at the line where the enclosing function exits; if that function is panicking at that moment, it points inside the Go runtime, and the stack trace in the log shows the function.
 
 ---
 
@@ -130,20 +134,20 @@ import (
 	"github.com/yylego/rese"
 )
 
-// getValue simulates a function that returns a value with potential error
+// getValue simulates a function returning a value and an error
 // Demonstrates error handling with V1 function
 func getValue() (string, error) {
 	return "success-result", nil
 }
 
-// getNumber simulates a function that returns a numeric value with potential error
+// getNumber simulates a function returning an int and an error
 // Used to demonstrate V1 with different data types
 func getNumber() (int, error) {
 	return 42, nil
 }
 
-// getTwoValues demonstrates function returning two values with potential error
-// Shows V2 usage for multiple value extraction
+// getTwoValues demonstrates returning two values and an error
+// Shows V2 extracting both values
 func getTwoValues() (string, int, error) {
 	return "data", 100, nil
 }
@@ -192,9 +196,12 @@ type Account struct {
 }
 
 // getAccount simulates fetching account data
-// Returns pointer to Account with potential error
+// Returns an Account pointer alongside an error
 func getAccount() (*Account, error) {
-	return &Account{Name: "Alice", Age: 30}, nil
+	return &Account{
+		Name: "Alice",
+		Age:  30,
+	}, nil
 }
 
 // Config represents application configuration
@@ -205,15 +212,26 @@ type Config struct {
 }
 
 // getConfig simulates fetching configuration
-// Returns pointer to Config with potential error
+// Returns a Config pointer alongside an error
 func getConfig() (*Config, error) {
-	return &Config{Host: "localhost", Port: 8080}, nil
+	return &Config{
+		Host: "localhost",
+		Port: 8080,
+	}, nil
 }
 
-// getTwoPointers demonstrates function returning two pointers with potential error
-// Shows P2 usage for multiple pointer validation
+// getTwoPointers demonstrates returning two pointers and an error
+// Shows P2 validating both pointers
 func getTwoPointers() (*Account, *Config, error) {
-	return &Account{Name: "Bob", Age: 25}, &Config{Host: "0.0.0.0", Port: 9090}, nil
+	account := &Account{
+		Name: "Bob",
+		Age:  25,
+	}
+	config := &Config{
+		Host: "0.0.0.0",
+		Port: 9090,
+	}
+	return account, config, nil
 }
 
 func main() {
@@ -232,9 +250,9 @@ func main() {
 	acc, cfg := rese.P2(getTwoPointers())
 	fmt.Printf("Account: %s, Config: %s:%d\n", acc.Name, cfg.Host, cfg.Port)
 
-	// Example 4: Compact inline usage with pointer access
-	// Demonstrates clean code without intermediate variables
-	message := fmt.Sprintf("Account %s is %d years old", rese.P1(getAccount()).Name, rese.P1(getAccount()).Age)
+	// Example 4: Read both fields from the same account
+	// Reuse the result of P1 to avoid a second lookup
+	message := fmt.Sprintf("Account %s is %d years old", account.Name, account.Age)
 	fmt.Println(message)
 }
 ```
@@ -254,7 +272,7 @@ import (
 )
 
 // lookupValue simulates a map lookup operation
-// Returns value with bool flag indicating success
+// Returns the value and an ok flag indicating presence
 func lookupValue(key string) (string, bool) {
 	data := map[string]string{
 		"name": "Alice",
@@ -266,7 +284,7 @@ func lookupValue(key string) (string, bool) {
 }
 
 // lookupNumber simulates retrieving a numeric value
-// Returns number with bool flag indicating presence
+// Returns a numeric value and an ok flag indicating presence
 func lookupNumber(key string) (int, bool) {
 	data := map[string]int{
 		"age":   30,
@@ -277,27 +295,38 @@ func lookupNumber(key string) (int, bool) {
 	return value, ok
 }
 
-// getAccountPointer simulates fetching account data with bool flag
-// Returns pointer with bool flag instead of error
-func getAccountPointer() (*struct{ Name string }, bool) {
-	return &struct{ Name string }{Name: "Bob"}, true
+// Account represents a simple account data structure
+type Account struct {
+	Name string
+}
+
+// lookupAccount simulates finding an account using its ID
+// Returns an Account pointer and an ok flag indicating presence
+func lookupAccount(id int) (*Account, bool) {
+	accounts := map[int]*Account{
+		1: {
+			Name: "Bob",
+		},
+	}
+	account, ok := accounts[id]
+	return account, ok
 }
 
 // getItems demonstrates slice return with error
-// Shows A1 usage for slice validation
+// Shows A1 checking that the slice has elements
 func getItems() ([]string, error) {
 	return []string{"apple", "banana", "orange"}, nil
 }
 
 // getScores demonstrates map return with error
-// Shows M1 usage for map validation
+// Shows M1 checking that the map has entries
 func getScores() (map[string]int, error) {
 	return map[string]int{"math": 95, "english": 88}, nil
 }
 
 func main() {
-	// Example 1: resb.V1 usage - checks bool and returns value
-	// Panics when bool is false
+	// Example 1: resb.V1 usage - checks the ok flag and returns the value
+	// Panics when ok is false
 	name := resb.V1(lookupValue("name"))
 	fmt.Println("Name:", name)
 
@@ -306,9 +335,9 @@ func main() {
 	age := resb.V1(lookupNumber("age"))
 	fmt.Println("Age:", age)
 
-	// Example 3: resb.P1 usage - validates pointer and bool
-	// Combines pointer check with bool validation
-	account := resb.P1(getAccountPointer())
+	// Example 3: resb.P1 usage - checks the ok flag and the pointer
+	// Panics when ok is false and when pointer is nil
+	account := resb.P1(lookupAccount(1))
 	fmt.Println("Account:", account.Name)
 
 	// Example 4: A1 usage - validates slice has elements
@@ -323,10 +352,12 @@ func main() {
 
 	// Example 6: Compact inline usage with resb
 	// Demonstrates clean map lookup without intermediate variables
-	message := fmt.Sprintf("%s in team %s works as %s",
+	message := fmt.Sprintf(
+		"%s in team %s works as %s",
 		resb.V1(lookupValue("name")),
 		resb.V1(lookupValue("team")),
-		resb.V1(lookupValue("role")))
+		resb.V1(lookupValue("role")),
+	)
 	fmt.Println(message)
 }
 ```
@@ -337,22 +368,27 @@ func main() {
 
 ## Examples
 
+These snippets use the functions in the examples above. The standard packages used below are `fmt`, `net`, `os` and `strconv`.
+
 ### C Series - Comparable Value Validation
 
-**Check non-zero integer:**
+`rese.C1` and `resb.C1` compare against the zero value of the argument type. An interface holding `int(0)` is non-nil. Pass the concrete `int` to reject zero.
+
+**Check a non-zero int value:**
 
 ```go
-userID := rese.C1(getUserID())  // Returns 12345, panics if error or zero
-fmt.Println("User ID:", userID)
+id := rese.C1(strconv.Atoi("12345"))
+fmt.Println("ID:", id)
 ```
 
 **Validate multiple comparable values:**
 
 ```go
-id, status := rese.C2(getIDAndStatus())  // Both must be non-zero
+host, port := rese.C2(net.SplitHostPort("localhost:8080"))
+fmt.Println(host, port) // Both strings must have content.
 ```
 
-### A Series - Array/Slice Validation
+### A Series - Slice Validation
 
 **Ensure slice has elements:**
 
@@ -360,6 +396,8 @@ id, status := rese.C2(getIDAndStatus())  // Both must be non-zero
 items := rese.A1(getItems())  // Returns []string{"apple", "banana", "orange"}
 fmt.Println("Items:", items)
 ```
+
+The result has the same type as the input. Given a `json.RawMessage`, `A1` returns a `json.RawMessage` that can be passed straight to `json.Marshal`.
 
 ### M Series - Map Validation
 
@@ -370,19 +408,22 @@ scores := rese.M1(getScores())  // Returns map[string]int{"math": 95, "english":
 fmt.Println("Scores:", scores)
 ```
 
+The result has the same type as the input. Given an `http.Header`, `M1` returns an `http.Header`, so methods such as `Get` can be used at once.
+
 ### F Series - Function Execution
 
-**Execute function and validate:**
+**Pass a function without calling it:**
 
 ```go
-data := rese.F1(fetchData)  // Executes fetchData(), returns "data loaded"
-fmt.Println(data)
+data := rese.F1(getValue)
+fmt.Println(data) // success-result
 ```
 
 **Execute with multiple returns:**
 
 ```go
-user, config := rese.F2(initialize)  // Executes and validates two values
+text, count := rese.F2(getTwoValues) // F2 checks the error and accepts zero values.
+fmt.Println(text, count)
 ```
 
 ### Boolean Result Handling (resb)
@@ -390,14 +431,15 @@ user, config := rese.F2(initialize)  // Executes and validates two values
 **Handle map lookup results:**
 
 ```go
-value := resb.V1(lookupValue())  // Returns "found", panics if not found
+value := resb.V1(lookupValue("name")) // Alice
 fmt.Println("Value:", value)
 ```
 
 **Read an environment variable that must be set:**
 
 ```go
-home := resb.V1(os.LookupEnv("HOME"))  // Panics if HOME is not set
+home := resb.V1(os.LookupEnv("HOME")) // V1 accepts "" when HOME is set.
+fmt.Println(home)
 ```
 
 ---
@@ -406,73 +448,73 @@ home := resb.V1(os.LookupEnv("HOME"))  // Panics if HOME is not set
 
 ### V Series - Value Validation
 
-| Function                               | Description                    |
-| -------------------------------------- | ------------------------------ |
-| `V1[T1](v1 T1, err) T1`                | Check error, return 1 value    |
-| `V2[T1,T2](v1 T1, v2 T2, err) (T1,T2)` | Check error, return 2 values   |
-| `V3` ~ `V9`                            | Check error, return 3-9 values |
+| Function                                           | Description                    |
+| -------------------------------------------------- | ------------------------------ |
+| `V1[T1 any](v1 T1, err error) T1`                  | Check error, return 1 value    |
+| `V2[T1, T2 any](v1 T1, v2 T2, err error) (T1, T2)` | Check error, return 2 values   |
+| `V3` ~ `V9`                                        | Check error, return 3-9 values |
 
-> **Note:** For `V0(err error)` with no return value, consider using [must](https://github.com/yylego/must) package instead.
+> **Note:** `V0(err error)` has no value to return; use [must](https://github.com/yylego/must) to check such an error.
 
 ### P Series - Pointer Validation
 
-| Function                                   | Description                                         |
-| ------------------------------------------ | --------------------------------------------------- |
-| `P1[T1](v1 *T1, err) *T1`                  | Check error + pointer non-nil, return 1 pointer     |
-| `P2[T1,T2](v1 *T1, v2 *T2, err) (*T1,*T2)` | Check error + pointers non-nil, return 2 pointers   |
-| `P3` ~ `P9`                                | Check error + pointers non-nil, return 3-9 pointers |
+| Function                                               | Description                                         |
+| ------------------------------------------------------ | --------------------------------------------------- |
+| `P1[T1 any](v1 *T1, err error) *T1`                    | Check error + pointer non-nil, return 1 pointer     |
+| `P2[T1, T2 any](v1 *T1, v2 *T2, err error) (*T1, *T2)` | Check error + pointers non-nil, return 2 pointers   |
+| `P3` ~ `P9`                                            | Check error + pointers non-nil, return 3-9 pointers |
 
-> **Note:** `P0` is same as `V0`, use [must](https://github.com/yylego/must) package for simple error checking.
+> **Note:** `P0` performs the same error check as `V0`; use [must](https://github.com/yylego/must) when no pointers need validation.
 
 ### C Series - Comparable Validation
 
-| Function                                          | Description                                      |
-| ------------------------------------------------- | ------------------------------------------------ |
-| `C1[T1 comparable](v1 T1, err) T1`                | Check error + value non-zero, return 1 value     |
-| `C2[T1,T2 comparable](v1 T1, v2 T2, err) (T1,T2)` | Check error + values non-zero, return 2 values   |
-| `C3` ~ `C9`                                       | Check error + values non-zero, return 3-9 values |
+| Function                                                  | Description                                      |
+| --------------------------------------------------------- | ------------------------------------------------ |
+| `C1[T1 comparable](v1 T1, err error) T1`                  | Check error + value non-zero, return 1 value     |
+| `C2[T1, T2 comparable](v1 T1, v2 T2, err error) (T1, T2)` | Check error + values non-zero, return 2 values   |
+| `C3` ~ `C9`                                               | Check error + values non-zero, return 3-9 values |
 
-> **Note:** `C0` is same as `V0`, use [must](https://github.com/yylego/must) package for simple error checking.
+> **Note:** `C0` performs the same error check as `V0`; use [must](https://github.com/yylego/must) when no values need validation.
 
-### A Series - Array/Slice Validation
+### A Series - Slice Validation
 
-| Function                                       | Description                                           |
-| ---------------------------------------------- | ----------------------------------------------------- |
-| `A1[T1](v1 []T1, err) []T1`                    | Check error + slice has elements, return 1 slice      |
-| `A2[T1,T2](v1 []T1, v2 []T2, err) ([]T1,[]T2)` | Check error + slices have elements, return 2 slices   |
-| `A3` ~ `A9`                                    | Check error + slices have elements, return 3-9 slices |
+| Function                                                               | Description                                           |
+| ---------------------------------------------------------------------- | ----------------------------------------------------- |
+| `A1[S1 ~[]T1, T1 any](v1 S1, err error) S1`                            | Check error + slice has elements, return 1 slice      |
+| `A2[S1 ~[]T1, S2 ~[]T2, T1, T2 any](v1 S1, v2 S2, err error) (S1, S2)` | Check error + slices have elements, return 2 slices   |
+| `A3` ~ `A9`                                                            | Check error + slices have elements, return 3-9 slices |
 
-> **Note:** `A0` is same as `V0`, use [must](https://github.com/yylego/must) package for simple error checking.
+> **Note:** `A0` performs the same error check as `V0`; use [must](https://github.com/yylego/must) when no slices need validation.
 
 ### M Series - Map Validation
 
-| Function                                                                  | Description                                      |
-| ------------------------------------------------------------------------- | ------------------------------------------------ |
-| `M1[K1,V1](m1 map[K1]V1, err) map[K1]V1`                                  | Check error + map has entries, return 1 map      |
-| `M2[K1,K2,V1,V2](m1 map[K1]V1, m2 map[K2]V2, err) (map[K1]V1, map[K2]V2)` | Check error + maps have entries, return 2 maps   |
-| `M3` ~ `M9`                                                               | Check error + maps have entries, return 3-9 maps |
+| Function                                                                                            | Description                                      |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `M1[T1 ~map[K1]V1, K1 comparable, V1 any](m1 T1, err error) T1`                                     | Check error + map has entries, return 1 map      |
+| `M2[T1 ~map[K1]V1, T2 ~map[K2]V2, K1, K2 comparable, V1, V2 any](m1 T1, m2 T2, err error) (T1, T2)` | Check error + maps have entries, return 2 maps   |
+| `M3` ~ `M9`                                                                                         | Check error + maps have entries, return 3-9 maps |
 
-> **Note:** `M0` is same as `V0`, use [must](https://github.com/yylego/must) package for simple error checking.
+> **Note:** `M0` performs the same error check as `V0`; use [must](https://github.com/yylego/must) when no maps need validation.
 
 ### F Series - Function Execution (Value)
 
-| Function                                        | Description                              |
-| ----------------------------------------------- | ---------------------------------------- |
-| `F1[T1](run func() (T1, error)) T1`             | Execute function, apply V1 validation    |
-| `F2[T1,T2](run func() (T1, T2, error)) (T1,T2)` | Execute function, apply V2 validation    |
-| `F3` ~ `F9`                                     | Execute function, apply V3-V9 validation |
+| Function                                              | Description                                 |
+| ----------------------------------------------------- | ------------------------------------------- |
+| `F1[T1 any](run func() (T1, error)) T1`               | Execute function, check results as V1 does  |
+| `F2[T1, T2 any](run func() (T1, T2, error)) (T1, T2)` | Execute function, check results as V2 does  |
+| `F3` ~ `F9`                                           | Execute function, check results as V3-V9 do |
 
-> **Note:** `F0` is same as `V0`, use [must](https://github.com/yylego/must) package for simple error checking.
+> **Note:** `F0` invokes `run()` and checks its error. Use `defer rese.F0(file.Close)` to close the file at function exit. Both `defer rese.V0(file.Close())` and `defer must.Done(file.Close())` invoke `Close` at once because Go evaluates arguments when it executes the `defer` statement.
 
 ### R Series - Function Execution (Pointer)
 
-| Function                                            | Description                              |
-| --------------------------------------------------- | ---------------------------------------- |
-| `R1[T1](run func() (*T1, error)) *T1`               | Execute function, apply P1 validation    |
-| `R2[T1,T2](run func() (*T1, *T2, error)) (*T1,*T2)` | Execute function, apply P2 validation    |
-| `R3` ~ `R9`                                         | Execute function, apply P3-P9 validation |
+| Function                                                  | Description                                  |
+| --------------------------------------------------------- | -------------------------------------------- |
+| `R1[T1 any](run func() (*T1, error)) *T1`                 | Execute function, check pointers as P1 does  |
+| `R2[T1, T2 any](run func() (*T1, *T2, error)) (*T1, *T2)` | Execute function, check pointers as P2 does  |
+| `R3` ~ `R9`                                               | Execute function, check pointers as P3-P9 do |
 
-> **Note:** `R0` is same as `V0`, use [must](https://github.com/yylego/must) package for simple error checking.
+> **Note:** `R0` and `F0` both invoke `run()` and check its error. The same `defer` rule applies.
 
 ---
 
@@ -483,15 +525,24 @@ The `resb` subpackage handles functions that return `(value, bool)` instead of `
 ### Common Use Cases
 
 ```go
-// Map lookup - returns (value, bool)
+package main
+
+import (
+	"fmt"
+
+	"github.com/yylego/rese/resb"
+)
+
 func lookupConfig(key string) (string, bool) {
-    cfg := map[string]string{"host": "localhost", "port": "8080"}
-    return cfg[key]
+	cfg := map[string]string{"host": "localhost", "port": "8080"}
+	value, ok := cfg[key]
+	return value, ok
 }
 
-
-// Using resb.V1 to handle (value, bool) results
-config := resb.V1(lookupConfig("host"))      // Panics if key not found
+func main() {
+	host := resb.V1(lookupConfig("host"))
+	fmt.Println(host) // localhost
+}
 ```
 
 ---
@@ -547,11 +598,11 @@ New code contributions, follow this process:
 2. **Clone**: Clone the forked project (`git clone https://github.com/yourname/repo-name.git`).
 3. **Navigate**: Navigate to the cloned project (`cd repo-name`)
 4. **Branch**: Create a feature branch (`git checkout -b feature/xxx`).
-5. **Code**: Implement the changes with comprehensive tests
+5. **Code**: Implement the changes, with tests on the main use cases
 6. **Testing**: (Golang project) Ensure tests pass (`go test ./...`) and follow Go code style conventions
 7. **Documentation**: Update documentation to support client-facing changes
 8. **Stage**: Stage changes (`git add .`)
-9. **Commit**: Commit changes (`git commit -m "Add feature xxx"`) ensuring backward compatible code
+9. **Commit**: Commit changes (`git commit -m "Add feature xxx"`)
 10. **Push**: Push to the branch (`git push origin feature/xxx`).
 11. **PR**: Open a merge request on GitHub (on the GitHub webpage) with detailed description.
 

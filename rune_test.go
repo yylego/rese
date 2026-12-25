@@ -18,12 +18,30 @@ func TestF0(t *testing.T) {
 	rese.F0(run)
 }
 
+func TestF0_DeferredClose(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "note.txt")
+	file := rese.P1(os.Create(path))
+	func() {
+		defer rese.F0(file.Close)
+		_, err := file.WriteString("note")
+		require.NoError(t, err)
+	}()
+
+	_, err := file.Read(make([]byte, 1))
+	require.ErrorIs(t, err, fs.ErrClosed)
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Equal(t, "note", string(data))
+}
+
 func TestF0_WithError(t *testing.T) {
+	err := os.Remove(filepath.Join(t.TempDir(), "missing.txt"))
+	require.ErrorIs(t, err, fs.ErrNotExist)
 	run := func() error {
-		return os.Remove(filepath.Join(t.TempDir(), "missing.txt"))
+		return err
 	}
 
-	require.ErrorIs(t, expectPanic(t, func() { rese.F0(run) }), fs.ErrNotExist)
+	require.PanicsWithValue(t, err, func() { rese.F0(run) })
 }
 
 func TestF1(t *testing.T) {
@@ -36,11 +54,13 @@ func TestF1(t *testing.T) {
 }
 
 func TestF1_WithError(t *testing.T) {
+	info, err := os.Stat(filepath.Join(t.TempDir(), "missing.txt"))
+	require.ErrorIs(t, err, fs.ErrNotExist)
 	run := func() (os.FileInfo, error) {
-		return statMissing(t)
+		return info, err
 	}
 
-	require.ErrorIs(t, expectPanic(t, func() { rese.F1(run) }), fs.ErrNotExist)
+	require.PanicsWithValue(t, err, func() { rese.F1(run) })
 }
 
 func TestF2(t *testing.T) {
@@ -174,7 +194,7 @@ func TestR1_WithNil(t *testing.T) {
 		return nil, nil // Found nothing, and no error // 什么也没找到，也没出错
 	}
 
-	require.Error(t, expectPanic(t, func() { rese.R1(run) }))
+	require.PanicsWithError(t, "VALUE ABSENT(SHOULD BE PRESENT)", func() { rese.R1(run) })
 }
 
 func TestR2(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 )
 
 // M0 checks error and panics if present
-// Use github.com/yylego/must package for M0 scenario
+// Use github.com/yylego/must when checking an error with no maps to validate
 //
 // M0 检查错误，如果存在则 panic
 // M0 场景建议使用 github.com/yylego/must 包
@@ -13,12 +13,12 @@ func M0(err error) {
 	resecheck.Done(1, err)
 }
 
-// M1 checks error and map has entries, returns single map
-// Panics when error is present and when map is nil/has no entries
+// M1 panics on error and also rejects maps with no entries.
+// The result keeps the type of the input, so an http.Header stays an http.Header.
 //
-// M1 检查错误和映射有条目，返回单个映射
-// 当有错误时 panic，当映射为 nil/无条目时 panic
-func M1[K1 comparable, V1 any](m1 map[K1]V1, err error) map[K1]V1 {
+// M1 要求映射至少有一个条目，遇到错误或空映射时触发 panic。
+// 返回类型与传递的类型一致，http.Header 返回的仍是 http.Header。
+func M1[T1 ~map[K1]V1, K1 comparable, V1 any](m1 T1, err error) T1 {
 	resecheck.Done(1, err)
 	resecheck.HaveMap(1, m1)
 	return m1
@@ -29,7 +29,7 @@ func M1[K1 comparable, V1 any](m1 map[K1]V1, err error) map[K1]V1 {
 //
 // M2 检查错误和映射有条目，返回两个映射
 // 当有错误时 panic，当某个映射为 nil/无条目时 panic
-func M2[K1, K2 comparable, V1, V2 any](m1 map[K1]V1, m2 map[K2]V2, err error) (map[K1]V1, map[K2]V2) {
+func M2[T1 ~map[K1]V1, T2 ~map[K2]V2, K1, K2 comparable, V1, V2 any](m1 T1, m2 T2, err error) (T1, T2) {
 	resecheck.Done(1, err)
 	resecheck.HaveMap(1, m1)
 	resecheck.HaveMap(1, m2)
@@ -41,7 +41,7 @@ func M2[K1, K2 comparable, V1, V2 any](m1 map[K1]V1, m2 map[K2]V2, err error) (m
 //
 // M3 检查错误和映射有条目，返回三个映射
 // 当有错误时 panic，当某个映射为 nil/无条目时 panic
-func M3[K1, K2, K3 comparable, V1, V2, V3 any](m1 map[K1]V1, m2 map[K2]V2, m3 map[K3]V3, err error) (map[K1]V1, map[K2]V2, map[K3]V3) {
+func M3[T1 ~map[K1]V1, T2 ~map[K2]V2, T3 ~map[K3]V3, K1, K2, K3 comparable, V1, V2, V3 any](m1 T1, m2 T2, m3 T3, err error) (T1, T2, T3) {
 	resecheck.Done(1, err)
 	resecheck.HaveMap(1, m1)
 	resecheck.HaveMap(1, m2)
@@ -54,7 +54,7 @@ func M3[K1, K2, K3 comparable, V1, V2, V3 any](m1 map[K1]V1, m2 map[K2]V2, m3 ma
 //
 // M4 检查错误和映射有条目，返回 4 个映射
 // 当有错误时 panic，当某个映射为 nil/无条目时 panic
-func M4[K1, K2, K3, K4 comparable, V1, V2, V3, V4 any](m1 map[K1]V1, m2 map[K2]V2, m3 map[K3]V3, m4 map[K4]V4, err error) (map[K1]V1, map[K2]V2, map[K3]V3, map[K4]V4) {
+func M4[T1 ~map[K1]V1, T2 ~map[K2]V2, T3 ~map[K3]V3, T4 ~map[K4]V4, K1, K2, K3, K4 comparable, V1, V2, V3, V4 any](m1 T1, m2 T2, m3 T3, m4 T4, err error) (T1, T2, T3, T4) {
 	resecheck.Done(1, err)
 	resecheck.HaveMap(1, m1)
 	resecheck.HaveMap(1, m2)
@@ -68,7 +68,14 @@ func M4[K1, K2, K3, K4 comparable, V1, V2, V3, V4 any](m1 map[K1]V1, m2 map[K2]V
 //
 // M5 检查错误和映射有条目，返回 5 个映射
 // 当有错误时 panic，当某个映射为 nil/无条目时 panic
-func M5[K1, K2, K3, K4, K5 comparable, V1, V2, V3, V4, V5 any](m1 map[K1]V1, m2 map[K2]V2, m3 map[K3]V3, m4 map[K4]V4, m5 map[K5]V5, err error) (map[K1]V1, map[K2]V2, map[K3]V3, map[K4]V4, map[K5]V5) {
+func M5[T1 ~map[K1]V1, T2 ~map[K2]V2, T3 ~map[K3]V3, T4 ~map[K4]V4, T5 ~map[K5]V5, K1, K2, K3, K4, K5 comparable, V1, V2, V3, V4, V5 any](
+	m1 T1,
+	m2 T2,
+	m3 T3,
+	m4 T4,
+	m5 T5,
+	err error,
+) (T1, T2, T3, T4, T5) {
 	resecheck.Done(1, err)
 	resecheck.HaveMap(1, m1)
 	resecheck.HaveMap(1, m2)
@@ -83,7 +90,15 @@ func M5[K1, K2, K3, K4, K5 comparable, V1, V2, V3, V4, V5 any](m1 map[K1]V1, m2 
 //
 // M6 检查错误和映射有条目，返回 6 个映射
 // 当有错误时 panic，当某个映射为 nil/无条目时 panic
-func M6[K1, K2, K3, K4, K5, K6 comparable, V1, V2, V3, V4, V5, V6 any](m1 map[K1]V1, m2 map[K2]V2, m3 map[K3]V3, m4 map[K4]V4, m5 map[K5]V5, m6 map[K6]V6, err error) (map[K1]V1, map[K2]V2, map[K3]V3, map[K4]V4, map[K5]V5, map[K6]V6) {
+func M6[T1 ~map[K1]V1, T2 ~map[K2]V2, T3 ~map[K3]V3, T4 ~map[K4]V4, T5 ~map[K5]V5, T6 ~map[K6]V6, K1, K2, K3, K4, K5, K6 comparable, V1, V2, V3, V4, V5, V6 any](
+	m1 T1,
+	m2 T2,
+	m3 T3,
+	m4 T4,
+	m5 T5,
+	m6 T6,
+	err error,
+) (T1, T2, T3, T4, T5, T6) {
 	resecheck.Done(1, err)
 	resecheck.HaveMap(1, m1)
 	resecheck.HaveMap(1, m2)
@@ -99,7 +114,16 @@ func M6[K1, K2, K3, K4, K5, K6 comparable, V1, V2, V3, V4, V5, V6 any](m1 map[K1
 //
 // M7 检查错误和映射有条目，返回 7 个映射
 // 当有错误时 panic，当某个映射为 nil/无条目时 panic
-func M7[K1, K2, K3, K4, K5, K6, K7 comparable, V1, V2, V3, V4, V5, V6, V7 any](m1 map[K1]V1, m2 map[K2]V2, m3 map[K3]V3, m4 map[K4]V4, m5 map[K5]V5, m6 map[K6]V6, m7 map[K7]V7, err error) (map[K1]V1, map[K2]V2, map[K3]V3, map[K4]V4, map[K5]V5, map[K6]V6, map[K7]V7) {
+func M7[T1 ~map[K1]V1, T2 ~map[K2]V2, T3 ~map[K3]V3, T4 ~map[K4]V4, T5 ~map[K5]V5, T6 ~map[K6]V6, T7 ~map[K7]V7, K1, K2, K3, K4, K5, K6, K7 comparable, V1, V2, V3, V4, V5, V6, V7 any](
+	m1 T1,
+	m2 T2,
+	m3 T3,
+	m4 T4,
+	m5 T5,
+	m6 T6,
+	m7 T7,
+	err error,
+) (T1, T2, T3, T4, T5, T6, T7) {
 	resecheck.Done(1, err)
 	resecheck.HaveMap(1, m1)
 	resecheck.HaveMap(1, m2)
@@ -116,7 +140,17 @@ func M7[K1, K2, K3, K4, K5, K6, K7 comparable, V1, V2, V3, V4, V5, V6, V7 any](m
 //
 // M8 检查错误和映射有条目，返回 8 个映射
 // 当有错误时 panic，当某个映射为 nil/无条目时 panic
-func M8[K1, K2, K3, K4, K5, K6, K7, K8 comparable, V1, V2, V3, V4, V5, V6, V7, V8 any](m1 map[K1]V1, m2 map[K2]V2, m3 map[K3]V3, m4 map[K4]V4, m5 map[K5]V5, m6 map[K6]V6, m7 map[K7]V7, m8 map[K8]V8, err error) (map[K1]V1, map[K2]V2, map[K3]V3, map[K4]V4, map[K5]V5, map[K6]V6, map[K7]V7, map[K8]V8) {
+func M8[T1 ~map[K1]V1, T2 ~map[K2]V2, T3 ~map[K3]V3, T4 ~map[K4]V4, T5 ~map[K5]V5, T6 ~map[K6]V6, T7 ~map[K7]V7, T8 ~map[K8]V8, K1, K2, K3, K4, K5, K6, K7, K8 comparable, V1, V2, V3, V4, V5, V6, V7, V8 any](
+	m1 T1,
+	m2 T2,
+	m3 T3,
+	m4 T4,
+	m5 T5,
+	m6 T6,
+	m7 T7,
+	m8 T8,
+	err error,
+) (T1, T2, T3, T4, T5, T6, T7, T8) {
 	resecheck.Done(1, err)
 	resecheck.HaveMap(1, m1)
 	resecheck.HaveMap(1, m2)
@@ -134,7 +168,18 @@ func M8[K1, K2, K3, K4, K5, K6, K7, K8 comparable, V1, V2, V3, V4, V5, V6, V7, V
 //
 // M9 检查错误和映射有条目，返回 9 个映射
 // 当有错误时 panic，当某个映射为 nil/无条目时 panic
-func M9[K1, K2, K3, K4, K5, K6, K7, K8, K9 comparable, V1, V2, V3, V4, V5, V6, V7, V8, V9 any](m1 map[K1]V1, m2 map[K2]V2, m3 map[K3]V3, m4 map[K4]V4, m5 map[K5]V5, m6 map[K6]V6, m7 map[K7]V7, m8 map[K8]V8, m9 map[K9]V9, err error) (map[K1]V1, map[K2]V2, map[K3]V3, map[K4]V4, map[K5]V5, map[K6]V6, map[K7]V7, map[K8]V8, map[K9]V9) {
+func M9[T1 ~map[K1]V1, T2 ~map[K2]V2, T3 ~map[K3]V3, T4 ~map[K4]V4, T5 ~map[K5]V5, T6 ~map[K6]V6, T7 ~map[K7]V7, T8 ~map[K8]V8, T9 ~map[K9]V9, K1, K2, K3, K4, K5, K6, K7, K8, K9 comparable, V1, V2, V3, V4, V5, V6, V7, V8, V9 any](
+	m1 T1,
+	m2 T2,
+	m3 T3,
+	m4 T4,
+	m5 T5,
+	m6 T6,
+	m7 T7,
+	m8 T8,
+	m9 T9,
+	err error,
+) (T1, T2, T3, T4, T5, T6, T7, T8, T9) {
 	resecheck.Done(1, err)
 	resecheck.HaveMap(1, m1)
 	resecheck.HaveMap(1, m2)

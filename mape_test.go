@@ -1,6 +1,7 @@
 package rese_test
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -24,12 +25,22 @@ func TestM1(t *testing.T) {
 	require.Equal(t, map[int]string{0: "a"}, m1)
 }
 
+// The result stays an http.Header, so its methods can be used at once
+// 返回的仍是 http.Header，可以直接使用它的方法
+func TestM1_WithNamedType(t *testing.T) {
+	run := func() (http.Header, error) {
+		return http.Header{"Content-Type": {"text/html"}}, nil
+	}
+
+	require.Equal(t, "text/html", rese.M1(run()).Get("content-type"))
+}
+
 func TestM1_WithNoEntries(t *testing.T) {
 	run := func() (map[int]string, error) {
 		return map[int]string{}, nil
 	}
 
-	require.Error(t, expectPanic(t, func() { rese.M1(run()) }))
+	require.PanicsWithError(t, "MAP IS EMPTY(SHOULD HAVE ITEMS)", func() { rese.M1(run()) })
 }
 
 func TestM2(t *testing.T) {
